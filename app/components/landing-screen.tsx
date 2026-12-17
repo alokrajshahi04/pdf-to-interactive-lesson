@@ -2,15 +2,17 @@
 
 import { useState, useRef } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { pdfInputError } from "@/lib/pdf-input";
 import { getApiKey } from "@/lib/api-key-storage";
 import { storePendingFile } from "@/lib/utils/indexed-db-storage";
-import { getOrCreateUserId } from "@/lib/utils/session";
+import { useSiteCapabilities } from "./site-capabilities";
 import { ApiKeyDialog } from "./api-key-dialog";
 import { Loader } from "@/components/ai-elements/loader";
 import { LandingSteps } from "./landing-steps";
 import { Reveal } from "./reveal";
 import { Footer } from "./footer";
-import { Button } from "./ui/button";
+import { Button, buttonVariants } from "./ui/button";
 import { Callout } from "./ui/callout";
 import {
   Upload,
@@ -19,12 +21,13 @@ import {
   Brain,
   MonitorPlay,
   BarChart3,
-  Share2,
+  NotebookPen,
   Zap,
   CheckCircle2,
 } from "lucide-react";
 
 function LandingScreen() {
+  const { uploads } = useSiteCapabilities();
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +49,7 @@ function LandingScreen() {
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
+    if (!uploads || isProcessing) return;
     const files = e.dataTransfer.files;
     if (files.length > 0) {
       const file = files[0];
@@ -57,19 +61,14 @@ function LandingScreen() {
     const files = e.target.files;
     if (files && files.length > 0) {
       const file = files[0];
+      e.target.value = "";
       handleFileUpload(file);
     }
   };
 
   const processFileUpload = async (file: File) => {
-    const estimatedPages = Math.ceil(file.size / (100 * 1024));
-    if (estimatedPages > 100) {
-      setError(
-        `This PDF appears to be very large (~${estimatedPages} pages). We currently only support PDFs up to 100 pages. Please upload a shorter document.`
-      );
-      return;
-    }
-
+    setProgress("Preparing your PDF…");
+    setIsProcessing(true);
     try {
       await storePendingFile(file);
       window.location.href = "/generating";
@@ -81,11 +80,13 @@ function LandingScreen() {
   };
 
   const handleFileUpload = async (file: File) => {
-    if (!file.name.endsWith(".pdf")) {
-      setError("Please upload a PDF file");
+    if (isProcessing || !uploads) return;
+    setError(null);
+    const validation = pdfInputError(file);
+    if (validation) {
+      setError(validation);
       return;
     }
-
     const apiKey = getApiKey();
 
     if (!apiKey) {
@@ -126,37 +127,8 @@ function LandingScreen() {
     }
   };
 
-  const handleTryDemo = async () => {
-    try {
-      setIsProcessing(true);
-      setError(null);
-      setProgress("Loading demo course...");
-
-      const userId = getOrCreateUserId();
-      const response = await fetch("/api/demo-course", {
-        method: "POST",
-        headers: {
-          "X-User-ID": userId,
-        },
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to save demo course");
-      }
-
-      const savedCourse = await response.json();
-
-      if (savedCourse && savedCourse.slug) {
-        window.location.href = `/course/${savedCourse.slug}`;
-      } else {
-        throw new Error("Failed to retrieve course details");
-      }
-    } catch (error) {
-      console.error("Failed to load demo:", error);
-      setError("Failed to load demo course. Please try again.");
-      setIsProcessing(false);
-    }
+  const handleTryDemo = () => {
+    window.location.assign("/demo");
   };
 
   const scrollToUpload = () => {
@@ -169,7 +141,7 @@ function LandingScreen() {
       icon: Brain,
       title: "AI-Powered Generation",
       description:
-        "Our AI reads your PDF and automatically builds structured lessons, quizzes, and interactive diagrams tailored to your content.",
+        "With generation enabled, Together AI turns a PDF into lessons and quizzes. The sample shows the result.",
       color: "text-brand-1",
       bg: "bg-brand-1/10 dark:bg-brand-1/5",
     },
@@ -185,15 +157,15 @@ function LandingScreen() {
       icon: BarChart3,
       title: "Progress Tracking",
       description:
-        "Visualize your learning journey with module progress bars, completion badges, and personalized recommendations.",
+        "Finish a sample module and return to it later. This browser remembers which modules you completed.",
       color: "text-brand-4",
       bg: "bg-brand-4/10 dark:bg-brand-4/5",
     },
     {
-      icon: Share2,
-      title: "Easy Sharing",
+      icon: NotebookPen,
+      title: "Local practice",
       description:
-        "Share your generated courses with classmates, teams, or the world with a single click. Public or private — you control access.",
+        "Paste text for a quick recall quiz. See the original sentence after each answer and retry only missed words.",
       color: "text-brand-2",
       bg: "bg-brand-2/10 dark:bg-brand-2/5",
     },
@@ -258,7 +230,7 @@ function LandingScreen() {
             >
               <Zap className="w-4 h-4 text-brand-2" />
               <span className="text-sm font-medium text-neutral-600 dark:text-neutral-300">
-                Powered by Together AI
+                {uploads ? "Powered by Together AI" : "Practice without a sign-in"}
               </span>
             </div>
 
@@ -267,7 +239,7 @@ function LandingScreen() {
               className="rise font-bold text-neutral-950 dark:text-white leading-[1.05] tracking-[-0.045em] text-balance mb-6 text-[clamp(2.5rem,7vw,4.5rem)]"
               style={{ animationDelay: "0.11s" }}
             >
-              Turn PDFs into Interactive AI Courses
+              {uploads ? "Turn PDFs into interactive courses" : "Turn reading into recall"}
             </h1>
 
             {/* Subheadline */}
@@ -275,9 +247,9 @@ function LandingScreen() {
               className="rise text-lg md:text-xl text-neutral-600 dark:text-neutral-400 font-medium text-pretty max-w-2xl mx-auto mb-10"
               style={{ animationDelay: "0.18s" }}
             >
-              Upload any document and watch it transform into a personalized,
-              interactive learning experience with quizzes, lessons, and
-              progress tracking.
+              {uploads
+                ? "Build lessons and quizzes from a PDF, or paste a passage to practice without uploading it."
+                : "Paste a passage from a PDF for a quick quiz, or explore a sample with interactive diagrams and instant feedback."}
             </p>
 
             {/* Upload card */}
@@ -286,6 +258,14 @@ function LandingScreen() {
               className="rise max-w-2xl mx-auto"
               style={{ animationDelay: "0.25s" }}
             >
+              {!uploads && (
+                <Link
+                  className={buttonVariants({ size: "lg", className: "mb-7 dark:bg-white dark:text-neutral-950" })}
+                  href="/practice"
+                >
+                  Practice from my text
+                </Link>
+              )}
               <input
                 ref={fileInputRef}
                 type="file"
@@ -293,7 +273,7 @@ function LandingScreen() {
                 className="hidden"
                 accept=".pdf,application/pdf"
                 onChange={handleFileSelect}
-                disabled={isProcessing}
+                disabled={!uploads || isProcessing}
               />
               <div
                 className="gradient-border p-2 shadow-sm dark:shadow-none"
@@ -303,14 +283,27 @@ function LandingScreen() {
                   onDragOver={handleDragOver}
                   onDragLeave={handleDragLeave}
                   onDrop={handleDrop}
-                  onClick={() => !isProcessing && fileInputRef.current?.click()}
+                  onClick={() => !isProcessing && (uploads ? fileInputRef.current?.click() : handleTryDemo())}
                   className={`group rounded-[14px] px-8 py-10 md:py-12 min-h-[210px] flex flex-col items-center justify-center text-center transition-colors duration-200 ease-standard ${
                     isDragging
                       ? "bg-surface-subtle dark:bg-neutral-800/50"
                       : "bg-white dark:bg-neutral-900"
                   } ${!isProcessing ? "cursor-pointer" : ""}`}
                 >
-                  {isProcessing ? (
+                  {!uploads ? (
+                    <div className="max-w-md">
+                      <p className="text-sm font-semibold text-neutral-500 dark:text-neutral-300">SAMPLE COURSE · 3 MODULES</p>
+                      <h2 className="mt-3 text-2xl font-bold text-neutral-950 dark:text-white">How an AI coding model is trained</h2>
+                      <p className="my-4 text-sm text-neutral-600 dark:text-neutral-400">
+                        Try quizzes and interactive diagrams without uploading a file.
+                        PDF generation isn’t configured on this instance.
+                      </p>
+                      <Button size="lg" variant="outline" className="dark:bg-neutral-900 dark:text-white dark:border-neutral-500">
+                        <Sparkles className="w-4 h-4" />
+                        Try a demo course
+                      </Button>
+                    </div>
+                  ) : isProcessing ? (
                     <div className="flex flex-col items-center text-center">
                       <Loader
                         size={30}
@@ -350,7 +343,7 @@ function LandingScreen() {
                           : "or drag & drop your file here"}
                       </p>
                       <p className="mt-1 text-xs text-neutral-400 dark:text-neutral-500">
-                        PDF up to 100 pages
+                        Up to 10.24 MB and 100 pages · Public files only
                       </p>
                     </div>
                   )}
@@ -363,8 +356,11 @@ function LandingScreen() {
                 </Callout>
               )}
 
-              {!isProcessing && (
-                <div className="mt-6">
+              {uploads && !isProcessing && (
+                <div className="mt-6 flex flex-wrap justify-center gap-3">
+                  <Link href="/practice" className={buttonVariants({ variant: "secondary" })}>
+                    Practice from my text
+                  </Link>
                   <Button
                     variant="outline"
                     onClick={handleTryDemo}
@@ -418,64 +414,29 @@ function LandingScreen() {
       </section>
 
       {/* How it works */}
-      <div className="relative z-10">
+      {uploads && <div className="relative z-10">
         <LandingSteps />
-      </div>
+      </div>}
 
-      {/* Social Proof / Trust */}
-      <section className="relative z-10 py-20 md:py-28 border-y border-border dark:border-neutral-800 bg-surface-subtle dark:bg-neutral-900/30">
-        <div className="max-w-7xl mx-auto px-6">
-          <Reveal className="text-center mb-14">
-            <span className="inline-block px-3 py-1 text-xs font-semibold uppercase tracking-wider text-hint-fg bg-hint-bg dark:bg-hint-fg/10 dark:text-hint rounded-full mb-5">
-              Trusted by learners
-            </span>
-            <h2 className="text-3xl md:text-4xl font-bold text-neutral-950 dark:text-white tracking-[-0.03em] text-balance max-w-2xl mx-auto">
-              Join thousands transforming how they learn
-            </h2>
-          </Reveal>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 max-w-4xl mx-auto">
-            {[
-              { value: "10K+", label: "PDFs Converted" },
-              { value: "50K+", label: "Lessons Generated" },
-              { value: "4.9", label: "Average Rating" },
-              { value: "100+", label: "Countries Reached" },
-            ].map((stat, i) => (
-              <Reveal key={stat.label} delay={i * 90}>
-                <div className="text-center">
-                  <div className="text-3xl md:text-4xl font-bold text-neutral-950 dark:text-white tracking-[-0.03em] mb-1">
-                    {stat.value}
-                  </div>
-                  <div className="text-sm text-neutral-500 dark:text-neutral-400">
-                    {stat.label}
-                  </div>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-
-          <Reveal className="mt-14">
-            <div className="flex flex-wrap items-center justify-center gap-4">
-              {[
-                "Used by students at Stanford, MIT, and Oxford",
-                "Featured on Product Hunt",
-                "Open source on GitHub",
-              ].map((badge) => (
-                <div
-                  key={badge}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white dark:bg-neutral-900 border border-border dark:border-neutral-700 text-sm text-neutral-600 dark:text-neutral-300"
-                >
-                  <CheckCircle2 className="w-4 h-4 text-brand-4" />
-                  {badge}
-                </div>
-              ))}
+      {/* Only display claims a visitor can verify in the bundled sample. */}
+      <section className="mx-auto w-full max-w-4xl px-6 py-16 text-center">
+        <h2 className="text-2xl font-bold text-neutral-900 dark:text-white">Inside the sample course</h2>
+        <div className="mt-6 grid grid-cols-3 gap-4">
+          {[
+            { value: 3, label: "Modules" },
+            { value: 10, label: "Lessons" },
+            { value: 4, label: "Question types" },
+          ].map(({ value, label }) => (
+            <div key={label}>
+              <p className="text-3xl font-bold text-neutral-900 dark:text-white">{value}</p>
+              <p className="text-sm text-neutral-600 dark:text-neutral-400">{label}</p>
             </div>
-          </Reveal>
+          ))}
         </div>
       </section>
 
       {/* Pricing teaser */}
-      <section
+      {uploads && <section
         id="pricing"
         className="relative z-10 py-20 md:py-28"
       >
@@ -591,7 +552,7 @@ function LandingScreen() {
             ))}
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* CTA */}
       <section className="relative z-10 pb-20 md:pb-28">
@@ -602,14 +563,15 @@ function LandingScreen() {
                 Ready when you are
               </span>
               <h2 className="text-[clamp(1.75rem,4vw,2.75rem)] font-bold text-neutral-950 dark:text-white tracking-[-0.04em] text-balance mt-2 mb-3 leading-[1.1]">
-                Turn your next PDF into a course you&rsquo;ll actually finish.
+                {uploads ? "Make your next PDF a course." : "What can you remember from one paragraph?"}
               </h2>
               <p className="text-base text-neutral-600 dark:text-neutral-400">
-                No setup. Your first 3 courses are free.
+                {uploads ? "Choose a public document you have permission to share." : "Try the built-in course or practice from your own text."}
               </p>
             </div>
             <div className="flex flex-col sm:flex-row lg:flex-col gap-3 lg:flex-shrink-0 w-full sm:w-auto">
-              <Button
+              {!uploads && <Link href="/practice" className={buttonVariants({ size: "lg" })}>Practice from text</Link>}
+              {uploads && <Button
                 size="lg"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isProcessing}
@@ -617,7 +579,7 @@ function LandingScreen() {
               >
                 <Upload className="w-5 h-5" />
                 Upload a PDF
-              </Button>
+              </Button>}
               <Button
                 variant="outline"
                 size="lg"
@@ -628,7 +590,7 @@ function LandingScreen() {
                 {isProcessing ? (
                   <>
                     <Loader size={18} />
-                    Loading demo…
+                    Preparing PDF…
                   </>
                 ) : (
                   <>

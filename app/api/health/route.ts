@@ -18,13 +18,13 @@ export async function GET() {
       );
     }
 
-    const [{ db }, { courses }] = await Promise.all([
+    const [{ getDb }, { courses }] = await Promise.all([
       import("@/lib/db"),
       import("@/lib/db/schema"),
     ]);
 
     // Try to query the database
-    await db.select().from(courses).limit(1);
+    await getDb().select().from(courses).limit(1);
 
     return NextResponse.json({
       status: "ok",

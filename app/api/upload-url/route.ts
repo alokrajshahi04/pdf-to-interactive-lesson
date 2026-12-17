@@ -1,7 +1,6 @@
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { NextResponse } from "next/server";
-
-const MAX_UPLOAD_BYTES = 100 * 100 * 1024;
+import { MAX_UPLOAD_BYTES } from "@/lib/pdf-input";
 
 export async function POST(request: Request): Promise<NextResponse> {
   const body = (await request.json()) as HandleUploadBody;

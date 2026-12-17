@@ -1,4 +1,5 @@
 import { writeFile, unlink } from "fs/promises";
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "fs";
 import { ocr } from "./ocr";
 import { createCourse } from "./create-course";
@@ -93,12 +94,12 @@ export async function generateCourseFromPdf(
     // Handle URL download
     if (url) {
       onProgress?.("download", "Downloading PDF from URL...");
-      const response = await fetch(url);
+      const response = await fetch(url, { redirect: "error" });
       if (!response.ok) {
         throw new Error(`Failed to download PDF: ${response.status} ${response.statusText}`);
       }
       const buffer = Buffer.from(await response.arrayBuffer());
-      tempFilePath = `/tmp/download-${Date.now()}.pdf`;
+      tempFilePath = `/tmp/download-${randomUUID()}.pdf`;
       await writeFile(tempFilePath, buffer);
       isTemp = true;
     }
@@ -107,7 +108,7 @@ export async function generateCourseFromPdf(
       onProgress?.("upload", `Processing uploaded file: ${file.name}`);
       const bytes = await file.arrayBuffer();
       const buffer = Buffer.from(bytes);
-      tempFilePath = `/tmp/upload-${Date.now()}.pdf`;
+      tempFilePath = `/tmp/upload-${randomUUID()}.pdf`;
       await writeFile(tempFilePath, buffer);
       isTemp = true;
     }

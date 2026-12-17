@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { isCompleteOrder } from "@/lib/order-question";
 import { getApiKey } from "@/lib/api-key-storage";
 import { debugLog } from "@/lib/utils/debug";
 import type { Course, Step } from "@/lib/types";
@@ -28,6 +29,8 @@ interface UseCourseNavigationOptions {
   }) => void;
   onModuleComplete?: (completedIndex: number, allCompleted: number[]) => void;
   onNeedsApiKey?: () => void;
+  /** The static demo supplies a local grader; generated courses keep server grading. */
+  gradeSample?: (value: string, expected: string) => boolean;
 }
 
 export function useCourseNavigation(
@@ -204,6 +207,20 @@ export function useCourseNavigation(
       }
 
       if (data.questionType === "short-answer") {
+        if (typeof userAnswer !== "string" || !userAnswer.trim()) return;
+        if (options?.gradeSample) {
+          const isCorrect = options.gradeSample(userAnswer, String(data.answer));
+          setAnswerResult({ id: Date.now(), isCorrect });
+          setModuleStats((prev) => ({
+            ...prev,
+            correct: prev.correct + Number(isCorrect),
+            total: prev.total + 1,
+          }));
+          setShowResult(true);
+          setStep("answer");
+          options.onNavigate?.({ moduleIndex, lessonIndex, step: "answer" });
+          return;
+        }
         setAnswerResult(null);
         // If we already have a grading result, clear it and re-grade
         // This ensures we always get fresh results when the user submits
@@ -384,7 +401,8 @@ export function useCourseNavigation(
         }
       } else if (data.questionType === "drag-drop" || data.questionType === "flow-diagram") {
         // For drag-drop and flow-diagram, check arrays match exactly
-        const userAnswerArray = userAnswer as number[];
+        if (!isCompleteOrder(userAnswer)) return;
+        const userAnswerArray = userAnswer;
         const correctAnswerArray = data.answer as number[];
         const isCorrect =
           Array.isArray(userAnswerArray) &&
@@ -508,12 +526,12 @@ export function useCourseNavigation(
       
       // For drag-drop and flow-diagram, check that all 3 slots are filled
       if (currentLesson?.data?.questionType === "drag-drop" || currentLesson?.data?.questionType === "flow-diagram") {
-        if (Array.isArray(userAnswer)) {
-          return userAnswer.length === 3 && userAnswer.every((val) => val !== -1 && val !== null && val !== undefined);
-        }
-        return false;
+        return isCompleteOrder(userAnswer);
       }
-      
+
+      if (currentLesson?.data?.questionType === "short-answer") {
+        return typeof userAnswer === "string" && userAnswer.trim().length > 0;
+      }
       return userAnswer !== null;
     }
     return true;

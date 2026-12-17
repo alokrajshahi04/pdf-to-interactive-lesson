@@ -14,9 +14,7 @@
  * Keys expire after 1 hour so dead state doesn't accumulate.
  */
 
-import { Redis } from "@upstash/redis";
-
-const redis = Redis.fromEnv();
+import { getRedis } from "./redis";
 
 const JOB_KEY_PREFIX = "course-job:";
 const JOB_TTL_SECONDS = 60 * 60;
@@ -51,11 +49,11 @@ export async function createJob(
     createdAt: Date.now(),
     ...init,
   };
-  await redis.set(jobKey(jobId), state, { ex: JOB_TTL_SECONDS });
+  await getRedis().set(jobKey(jobId), state, { ex: JOB_TTL_SECONDS });
 }
 
 export async function getJob(jobId: string): Promise<JobState | null> {
-  const state = await redis.get<JobState>(jobKey(jobId));
+  const state = await getRedis().get<JobState>(jobKey(jobId));
   return state ?? null;
 }
 
@@ -66,6 +64,6 @@ export async function updateJob(
   const current = await getJob(jobId);
   if (!current) return null;
   const next: JobState = { ...current, ...patch };
-  await redis.set(jobKey(jobId), next, { ex: JOB_TTL_SECONDS });
+  await getRedis().set(jobKey(jobId), next, { ex: JOB_TTL_SECONDS });
   return next;
 }

@@ -10,7 +10,7 @@ import {
 import { Button } from "./ui/button";
 import {
   LayoutDashboard,
-  Settings,
+  BookOpen,
   CreditCard,
   HelpCircle,
   LogOut,
@@ -65,8 +65,8 @@ export function UserMenu({ user, onSignOut }: UserMenuProps) {
 
   const menuItems = [
     { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-    { label: "Settings", href: "/settings", icon: Settings },
-    { label: "Billing", href: "/billing", icon: CreditCard },
+    { label: "My courses", href: "/courses", icon: BookOpen },
+    { label: "Plans", href: "/pricing", icon: CreditCard },
     { label: "Support", href: "mailto:support@pdftolesson.com", icon: HelpCircle },
   ];
 

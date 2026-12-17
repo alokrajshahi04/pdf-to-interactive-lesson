@@ -1,3 +1,5 @@
+import { uploadsConfigured } from "@/lib/site-config";
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { CoursesClient } from "./courses-client";
 
@@ -15,6 +17,7 @@ export const metadata: Metadata = {
 };
 
 export default function CoursesPage() {
+  if (!uploadsConfigured) redirect("/demo");
   return <CoursesClient />;
 }
 

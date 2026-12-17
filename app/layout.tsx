@@ -1,30 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import { Fustat } from "next/font/google";
+import "@fontsource-variable/fustat";
+import { clerkConfigured, uploadsConfigured } from "@/lib/site-config";
+import { SiteCapabilities } from "./components/site-capabilities";
 import { metadataBase, ogImage, twitterImage } from "./seo";
 import "./globals.css";
 import PlausibleProvider from "next-plausible";
 import { ClerkProvider } from "@clerk/nextjs";
 import { Navbar } from "./components/navbar";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const fustat = Fustat({
-  variable: "--font-fustat",
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-  display: "swap",
-});
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -80,6 +62,12 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const content = (
+    <SiteCapabilities auth={clerkConfigured} uploads={uploadsConfigured}>
+      <Navbar />
+      {children}
+    </SiteCapabilities>
+  );
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -95,15 +83,10 @@ export default function RootLayout({
             })();`,
           }}
         />
-        <PlausibleProvider domain="pdf.tolti.app" />
+        {uploadsConfigured && <PlausibleProvider domain="pdf.tolti.app" />}
       </head>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} ${fustat.variable} antialiased bg-white dark:bg-neutral-950 transition-colors duration-300`}
-      >
-        <ClerkProvider>
-          <Navbar />
-          {children}
-        </ClerkProvider>
+      <body className="antialiased bg-white dark:bg-neutral-950 transition-colors duration-300">
+        {clerkConfigured ? <ClerkProvider>{content}</ClerkProvider> : content}
       </body>
     </html>
   );

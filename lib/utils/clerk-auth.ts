@@ -12,7 +12,9 @@ export async function getAuthUserId(request: NextRequest): Promise<string | null
   if (userId) return userId;
 
   // Fall back to anonymous session ID for free tier
-  return request.headers.get("X-User-ID") || request.headers.get("X-Session-ID");
+  // A browser-owned guest token cannot stand in for a Clerk account.
+  const guest = request.headers.get("X-User-ID") || request.headers.get("X-Session-ID");
+  return guest && /^session_[A-Za-z0-9_-]{8,80}$/.test(guest) ? guest : null;
 }
 
 /**

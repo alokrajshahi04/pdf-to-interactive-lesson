@@ -28,6 +28,7 @@ interface LessonScreenProps {
   onRetryGrading?: () => void;
   onUpdateApiKey?: () => void;
   getButtonText: () => string;
+  showDebug?: boolean;
 }
 
 const OPTION_TRANSITION =
@@ -51,6 +52,7 @@ function LessonScreen({
   onRetryGrading,
   onUpdateApiKey,
   getButtonText,
+  showDebug = true,
 }: LessonScreenProps) {
   const [shouldAnimateOnLoad, setShouldAnimateOnLoad] = useState(true);
   const questionKey = `${moduleIndex}:${lessonData.title}:${lessonData.question}`;
@@ -437,6 +439,7 @@ function LessonScreen({
                   value={(userAnswer as string) || ""}
                   onChange={(e) => onAnswerChange(e.target.value)}
                   disabled={showResult || isGrading}
+                  aria-label="Your answer"
                   placeholder="Type your answer here..."
                   className={`w-full p-5 border-2 rounded-xl focus:outline-none resize-none text-neutral-800 bg-surface-muted transition-[border-color,background-color] duration-200 ease-standard ${
                     showResult && lessonData.gradingResult
@@ -485,6 +488,7 @@ function LessonScreen({
                 style={!showResult ? { animationDelay: "0.3s" } : {}}
               >
                 <DragDropQuestion
+                  key={questionKey}
                   choices={lessonData.choices}
                   slots={lessonData.slots}
                   correctAnswer={lessonData.answer as number[]}
@@ -526,6 +530,7 @@ function LessonScreen({
                   )}
 
                   <DragDropQuestion
+                    key={questionKey}
                     choices={lessonData.choices}
                     slots={lessonData.slots}
                     correctAnswer={lessonData.answer as number[]}
@@ -556,7 +561,7 @@ function LessonScreen({
       </div>
 
       {/* Debug Info (Local Development Only) */}
-      {process.env.NODE_ENV === "development" && lessonData && step !== "module-intro" && (
+      {showDebug && process.env.NODE_ENV === "development" && lessonData && step !== "module-intro" && (
         <div className="mt-12 p-6 bg-surface-muted border border-border rounded-xl">
           <h3 className="text-sm font-semibold text-neutral-900 mb-3">
             Debug: Lesson JSON (Local Only)

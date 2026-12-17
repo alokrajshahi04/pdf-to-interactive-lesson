@@ -3,7 +3,8 @@
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { BookOpen, KeyRound, Star } from "lucide-react";
-import { useUser } from "@clerk/nextjs";
+import { useSiteCapabilities } from "./site-capabilities";
+import { useUser, useClerk } from "@clerk/nextjs";
 import { useCredits } from "../hooks/use-credits";
 import { ApiKeyDialog } from "./api-key-dialog";
 import { Button, buttonVariants } from "./ui/button";
@@ -37,6 +38,7 @@ function getServerApiKeyPresence() {
 }
 
 function HeaderActions({ showCoursesLink }: HeaderActionsProps) {
+  const { auth } = useSiteCapabilities();
   const { credits, loaded } = useCredits();
   const [showApiKeyDialog, setShowApiKeyDialog] = useState(false);
   // null = not checked yet (avoids SSR flicker); true = key present, hide chip.
@@ -111,7 +113,7 @@ function HeaderActions({ showCoursesLink }: HeaderActionsProps) {
           API Key
         </Button>
 
-        <AuthSection />
+        {auth && <AuthSection />}
       </div>
     </>
   );
@@ -119,6 +121,7 @@ function HeaderActions({ showCoursesLink }: HeaderActionsProps) {
 
 function AuthSection() {
   const { isSignedIn, user } = useUser();
+  const { signOut } = useClerk();
 
   if (isSignedIn && user) {
     return (
@@ -129,9 +132,7 @@ function AuthSection() {
           avatarUrl: user.imageUrl,
           plan: "Free",
         }}
-        onSignOut={() => {
-          // Clerk sign out is handled by UserMenu via redirect or clerk.signOut()
-        }}
+        onSignOut={() => void signOut({ redirectUrl: "/" })}
       />
     );
   }

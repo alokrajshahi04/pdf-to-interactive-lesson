@@ -17,7 +17,7 @@
  *   bun scripts/benchmark-compare.ts MiniMax-M2.5
  *   bun scripts/benchmark-compare.ts gpt-oss-120b GLM-5 --fileset=composer2
  */
-import { db } from "../lib/db";
+import { getDb } from "../lib/db";
 import { benchmarkRuns, type BenchmarkRun } from "../lib/db/schema";
 import { isNotNull } from "drizzle-orm";
 import { DEFAULT_MODEL } from "../lib/utils/together";
@@ -27,7 +27,7 @@ const args = process.argv.slice(2);
 const positional = args.filter((a) => !a.startsWith("--"));
 const filesetFilter = args.find((a) => a.startsWith("--fileset="))?.split("=")[1];
 
-const rows = await db.select().from(benchmarkRuns).where(isNotNull(benchmarkRuns.fileset));
+const rows = await getDb().select().from(benchmarkRuns).where(isNotNull(benchmarkRuns.fileset));
 const short = (m: string | null) => (m ?? "(unknown)").replace(/^.*\//, "");
 const pick = (q: string) => rows.filter((r) => short(r.generationModel).toLowerCase().includes(q.toLowerCase()));
 const ms = (r: BenchmarkRun) => (r.ranAt instanceof Date ? r.ranAt.getTime() : new Date(r.ranAt as any).getTime());

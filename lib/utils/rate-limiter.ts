@@ -5,10 +5,7 @@
  * Users with their own Together AI API key bypass rate limiting entirely.
  */
 
-import { Redis } from '@upstash/redis';
-
-// Initialize Redis from environment variables
-const redis = Redis.fromEnv();
+import { getRedis } from "./redis";
 
 /**
  * Get client identifier from request
@@ -71,7 +68,7 @@ export async function checkRateLimit(
   const key = `${RATE_LIMIT_KEY_PREFIX}${clientId}`;
 
   try {
-    const count = await redis.get<number>(key);
+    const count = await getRedis().get<number>(key);
     const coursesCreated = count || 0;
 
     return {
@@ -92,8 +89,8 @@ export async function incrementRateLimit(clientId: string): Promise<number> {
   const key = `${RATE_LIMIT_KEY_PREFIX}${clientId}`;
 
   try {
-    const newCount = await redis.incr(key);
-    await redis.expire(key, 60 * 60 * 24 * 365);
+    const newCount = await getRedis().incr(key);
+    await getRedis().expire(key, 60 * 60 * 24 * 365);
     return newCount;
   } catch (error) {
     console.error('Error incrementing rate limit:', error);
@@ -115,7 +112,7 @@ export async function checkGradingLimit(
   const key = `${GRADING_KEY_PREFIX}${clientId}`;
 
   try {
-    const count = await redis.get<number>(key);
+    const count = await getRedis().get<number>(key);
     const gradingsUsed = count || 0;
 
     return {
@@ -136,8 +133,8 @@ export async function incrementGradingLimit(clientId: string): Promise<number> {
   const key = `${GRADING_KEY_PREFIX}${clientId}`;
 
   try {
-    const newCount = await redis.incr(key);
-    await redis.expire(key, 60 * 60 * 24 * 365);
+    const newCount = await getRedis().incr(key);
+    await getRedis().expire(key, 60 * 60 * 24 * 365);
     return newCount;
   } catch (error) {
     console.error('Error incrementing grading limit:', error);
@@ -156,8 +153,8 @@ export async function getRateLimitStatus(
 
   try {
     const [courseCount, gradingCount] = await Promise.all([
-      redis.get<number>(courseKey),
-      redis.get<number>(gradingKey),
+      getRedis().get<number>(courseKey),
+      getRedis().get<number>(gradingKey),
     ]);
     const coursesCreated = courseCount || 0;
     const gradingsUsed = gradingCount || 0;

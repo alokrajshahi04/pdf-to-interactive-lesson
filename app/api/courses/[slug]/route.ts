@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { courses } from "@/lib/db/schema";
 import {
   isExplicitlyPublicCourse,
@@ -28,7 +28,7 @@ export async function GET(
       );
     }
 
-    const [course] = await db
+    const [course] = await getDb()
       .select()
       .from(courses)
       .where(eq(courses.slug, slug))
@@ -102,7 +102,7 @@ export async function PATCH(
       );
     }
 
-    const [course] = await db
+    const [course] = await getDb()
       .select()
       .from(courses)
       .where(and(eq(courses.slug, slug), eq(courses.createdBy, userId)))
@@ -125,7 +125,7 @@ export async function PATCH(
           )
         : course.courseData;
 
-    const [updatedCourse] = await db
+    const [updatedCourse] = await getDb()
       .update(courses)
       .set({
         isPublic: body.isPublic,
@@ -177,7 +177,7 @@ export async function DELETE(
       );
     }
 
-    const result = await db
+    const result = await getDb()
       .delete(courses)
       .where(and(eq(courses.slug, slug), eq(courses.createdBy, userId)))
       .returning();

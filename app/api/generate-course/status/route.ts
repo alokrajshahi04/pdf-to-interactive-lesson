@@ -18,8 +18,10 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // Don't leak the stored API key back to the client.
-  const safe = { ...job };
-  delete safe.apiKey;
-  return NextResponse.json(safe);
+  // Job records also contain the source URL and private session details.
+  const { status, slug, progress, progressType, error } = job;
+  return NextResponse.json(
+    { status, slug, progress, progressType, error },
+    { headers: { "Cache-Control": "private, no-store" } }
+  );
 }

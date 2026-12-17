@@ -1,8 +1,12 @@
+"use client";
+
+import { useSiteCapabilities } from "./site-capabilities";
 import { Github } from "lucide-react";
 import { XGlyph } from "./brand-icons";
 import Link from "next/link";
 
 function Footer() {
+  const { uploads } = useSiteCapabilities();
   return (
     <div className="w-full py-12 border-t border-border dark:border-neutral-800 bg-white dark:bg-neutral-950 transition-colors duration-300">
       <div className="max-w-7xl mx-auto px-6">
@@ -28,8 +32,8 @@ function Footer() {
             <ul className="space-y-2.5">
               {[
                 { label: "Features", href: "/#features" },
-                { label: "Pricing", href: "/#pricing" },
-                { label: "Dashboard", href: "/courses" },
+                { label: "Practice from text", href: "/practice" },
+                uploads ? { label: "Dashboard", href: "/courses" } : { label: "Demo course", href: "/demo" },
               ].map((link) => (
                 <li key={link.label}>
                   <a
@@ -44,15 +48,16 @@ function Footer() {
           </div>
           <div>
             <h4 className="text-sm font-semibold text-neutral-900 dark:text-white mb-4">
-              Company
+              Project
             </h4>
             <ul className="space-y-2.5">
               {[
+                { label: "This version on GitHub", href: "https://github.com/alokrajshahi04/pdf-to-interactive-lesson" },
                 {
-                  label: "GitHub",
+                  label: "Original project",
                   href: "https://github.com/Nutlope/pdf-to-interactive-lesson",
                 },
-                { label: "Twitter / X", href: "https://x.com/nutlope" },
+                { label: "Original author on X", href: "https://x.com/nutlope" },
                 { label: "Powered by Together AI", href: "https://together.ai" },
               ].map((link) => (
                 <li key={link.label}>
@@ -93,7 +98,7 @@ function Footer() {
             </span>
             <div className="flex items-center gap-2">
               <a
-                href="https://github.com/Nutlope/pdf-to-interactive-lesson"
+                href="https://github.com/alokrajshahi04/pdf-to-interactive-lesson"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="interactive w-8 h-8 rounded-full bg-surface-muted dark:bg-neutral-800 border border-border dark:border-neutral-700 flex items-center justify-center text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"

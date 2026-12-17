@@ -85,6 +85,8 @@
 
 /* runtime-only tokens (used by custom CSS + inline styles sourced from tokens) */
 :root {
+  --font-fustat: "Fustat Variable", system-ui, sans-serif;
+  --font-geist-mono: ui-monospace, monospace;
   --background: #ffffff;
   --foreground: #171717;
 
@@ -315,4 +317,22 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* The shared lesson components use light panels and dark text. Scope their
+   tokens to the reader without changing the visitor's saved site preference. */
+.demo-reader {
+  color-scheme: light;
+  --color-background: #fff;
+  --color-foreground: #171717;
+  --color-surface: #fff;
+  --color-surface-muted: #f5f5f5;
+  --color-surface-subtle: #fafafa;
+  --color-border: #e5e5e5;
+  --color-border-strong: #d4d4d4;
+  --color-ring: #171717;
+}
+
+.demo-reader :focus-visible {
+  outline-color: var(--color-ring);
 }

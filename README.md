@@ -1,15 +1,35 @@
-# [PDF to Lesson](https://pdf-to-interactive-lesson.vercel.app).
+# PDF to Lesson
 
-Upload a PDF and instantly generate a small interactive course with modules, lessons, quizzes, and flow-ordering questions. Powered by [Together AI](https://together.ai).
+Try **Practice from text** to turn an English passage into a short recall quiz, or **Try a demo course** for a three-module walkthrough. Neither option needs a sign-in, database, model key or PDF upload.
 
-[![PDF to Interactive Lesson Generator](./public/og-image.png)](https://pdf-to-interactive-lesson.vercel.app)
+This version builds on the [original PDF to Interactive Lesson project](https://github.com/Nutlope/pdf-to-interactive-lesson). Its optional generation pipeline uses [Together AI](https://together.ai).
+
+## Run the local learning modes
+
+Use Node 22+ and pnpm. No `.env` file or cloud account is needed.
+
+```bash
+git clone https://github.com/alokrajshahi04/pdf-to-interactive-lesson.git
+cd pdf-to-interactive-lesson
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+- [Practice from text](http://localhost:3000/practice): Paste up to 6,000 characters or choose the example. The app hides one term in up to five original sentences, shows the source after each attempt, then lets you retry missed terms. This is an extractive exercise, **not** an AI summary. The practice component keeps text in memory, not in the database or local storage.
+- [Sample course](http://localhost:3000/demo): All ten available lessons from the bundled Composer 2 example. Short answers are exact matches ignoring case and extra spaces; a trailing percent sign is optional for the percentage question. Only completed module numbers and a timestamp persist in this browser. Use the drop-downs under **Choose order without dragging** for a keyboard or touchscreen alternative.
+
+Run `pnpm test:demo` and `pnpm test:hint-leak` for offline checks, or `pnpm build && pnpm start` to run a production build. For this review branch, select `revive-keyless-demo` before installing if it has not been merged.
+
+## Optional AI generation
+
+**Use only a public PDF you are entitled to share.** After confirmation, the PDF goes to a publicly addressable Vercel Blob URL and extracted text is sent to Together AI. The queue worker attempts to remove the source file after processing; deletion is not guaranteed. Generated courses are stored separately. Do not use confidential material or real student records. Billing integrations are placeholders, not an active purchase flow.
 
 ## How it works
 
 PDF to Interactive Lesson Generator extracts text from your uploaded PDF, sends the source content to Together AI-hosted models, and builds a structured 3-module course. Each module includes grounded lesson content plus interactive checks like short-answer, true-false, multiple-choice, and process-ordering questions.
 
 1. **Upload** a PDF from the browser
-2. **Extract** — the app reads the document text locally with MuPDF
+2. **Extract** — the server reads document text with MuPDF (100 pages and 10.24 MB maximum)
 3. **Generate** — Together AI models create the course structure, lessons, quizzes, and flow questions
 4. **Repair** — duplicate or weak questions are detected and regenerated or hidden
 5. **Learn & Share** — courses are saved so you can revisit progress or share a public course link
@@ -38,14 +58,9 @@ The generation pipeline is designed to be fast enough for a live demo while keep
 
 For a deeper breakdown of the speed and quality work, see [`docs/course-generation-speedup.md`](docs/course-generation-speedup.md).
 
-## Running Locally
+## Configure uploads and generated courses
 
-### Cloning the repository
-
-```bash
-git clone https://github.com/Nutlope/pdf-to-interactive-lesson.git
-cd pdf-to-interactive-lesson
-```
+In addition to the services below, configure Clerk sign-in and the Vercel Queue consumer in `vercel.json`. Upload support is checked when the app is built; rebuild after setting the environment variables. A missing backend leaves the local learning modes available.
 
 ### Getting API keys
 
@@ -74,6 +89,8 @@ cd pdf-to-interactive-lesson
 Create a `.env.local` file in the root directory and add your keys:
 
 ```bash
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=your_clerk_publishable_key
+CLERK_SECRET_KEY=your_clerk_secret_key
 TOGETHER_API_KEY=your_together_api_key_here
 DATABASE_URL=your_neon_database_url_here
 BLOB_READ_WRITE_TOKEN=your_vercel_blob_token_here
@@ -83,12 +100,6 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 ```
 
 You can also enter a Together AI key directly in the app by clicking the key icon in the top-right corner.
-
-### Installing dependencies
-
-```bash
-pnpm install
-```
 
 ### Setting up the database
 

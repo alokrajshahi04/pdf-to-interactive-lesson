@@ -1,3 +1,4 @@
+import { isPdfBlobUrl } from "@/lib/pdf-input";
 import { NextRequest, NextResponse } from "next/server";
 import { send } from "@vercel/queue";
 import {
@@ -28,9 +29,9 @@ export async function POST(request: NextRequest) {
     }
 
     const formData = await request.formData();
-    const url = formData.get("url") as string | null;
-    if (!url) {
-      return NextResponse.json({ error: "Missing PDF url" }, { status: 400 });
+    const url = formData.get("url");
+    if (!isPdfBlobUrl(url)) {
+      return NextResponse.json({ error: "Choose a PDF through the upload screen." }, { status: 400 });
     }
 
     const jobId = crypto.randomUUID();

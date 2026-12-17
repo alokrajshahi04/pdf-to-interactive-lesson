@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { courses } from "@/lib/db/schema";
 import {
   isExplicitlyPublicCourse,
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const ownedCourses = await db
+    const ownedCourses = await getDb()
       .select({
         id: courses.id,
         slug: courses.slug,
@@ -77,12 +77,12 @@ export async function POST(request: NextRequest) {
       const baseSlug = generateSlug(course.title, Date.now().toString());
 
       const existingSlugs: string[] = [];
-      const allCourses = await db.select({ slug: courses.slug }).from(courses);
+      const allCourses = await getDb().select({ slug: courses.slug }).from(courses);
       existingSlugs.push(...allCourses.map((c) => c.slug));
 
       slug = ensureUniqueSlug(baseSlug, existingSlugs);
     } else {
-      const existing = await db.select().from(courses).where(eq(courses.slug, slug)).limit(1);
+      const existing = await getDb().select().from(courses).where(eq(courses.slug, slug)).limit(1);
       if (existing.length > 0) {
         return NextResponse.json(
           { error: "A course with this slug already exists" },
@@ -93,7 +93,7 @@ export async function POST(request: NextRequest) {
 
     const isPublic = body.isPublic === true;
 
-    const [newCourse] = await db
+    const [newCourse] = await getDb()
       .insert(courses)
       .values({
         slug,

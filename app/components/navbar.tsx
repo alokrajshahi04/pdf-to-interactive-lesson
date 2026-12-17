@@ -1,32 +1,25 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogoSvg } from "./svg-icons";
 import { Menu, X, Moon, Sun } from "lucide-react";
-import { Button } from "./ui/button";
+import { Button, buttonVariants } from "./ui/button";
+import { useSiteCapabilities } from "./site-capabilities";
 
 function Navbar() {
   const pathname = usePathname();
+  const { auth, uploads } = useSiteCapabilities();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [isDark, setIsDark] = useState(false);
-
-  useEffect(() => {
-    setIsDark(document.documentElement.classList.contains("dark"));
-  }, []);
 
   const toggleTheme = () => {
-    const html = document.documentElement;
-    const next = !html.classList.contains("dark");
-    if (next) {
-      html.classList.add("dark");
-      localStorage.setItem("theme", "dark");
-    } else {
-      html.classList.remove("dark");
-      localStorage.setItem("theme", "light");
+    const dark = document.documentElement.classList.toggle("dark");
+    try {
+      localStorage.setItem("theme", dark ? "dark" : "light");
+    } catch {
+      // Storage can be disabled; the selected theme still works for this tab.
     }
-    setIsDark(next);
   };
 
   // Only show marketing navbar on home page
@@ -34,8 +27,8 @@ function Navbar() {
 
   const navLinks = [
     { href: "#features", label: "Features" },
-    { href: "#pricing", label: "Pricing" },
-    { href: "/courses", label: "Dashboard" },
+    { href: "/practice", label: "Practice from text" },
+    uploads ? { href: "/courses", label: "Dashboard" } : { href: "/demo", label: "Demo course" },
   ];
 
   const scrollToUpload = () => {
@@ -77,11 +70,14 @@ function Navbar() {
             aria-label="Toggle dark mode"
             className="interactive inline-flex h-9 w-9 items-center justify-center rounded-full border border-border dark:border-neutral-700 bg-surface-muted dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white"
           >
-            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            <Sun className="hidden size-4 dark:block" />
+            <Moon className="size-4 dark:hidden" />
           </button>
-          <Button variant="ghost" size="sm" className="text-neutral-600 dark:text-neutral-300">
-            Sign In
-          </Button>
+          {auth && (
+            <Link href="/sign-in" className={buttonVariants({ variant: "ghost", size: "sm", className: "text-neutral-600 dark:text-neutral-300" })}>
+              Sign In
+            </Link>
+          )}
           <Button size="sm" onClick={scrollToUpload} className="dark:bg-white dark:text-neutral-950 dark:hover:bg-neutral-200">
             Get Started
           </Button>
@@ -94,12 +90,14 @@ function Navbar() {
             aria-label="Toggle dark mode"
             className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border dark:border-neutral-700 bg-surface-muted dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300"
           >
-            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            <Sun className="hidden size-4 dark:block" />
+            <Moon className="size-4 dark:hidden" />
           </button>
           <button
+            aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
+            aria-expanded={mobileOpen}
             onClick={() => setMobileOpen(!mobileOpen)}
             className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border dark:border-neutral-700 bg-surface-muted dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300"
-            aria-label="Toggle menu"
           >
             {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>
@@ -120,13 +118,15 @@ function Navbar() {
             </a>
           ))}
           <div className="pt-3 border-t border-border dark:border-neutral-800 flex flex-col gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="w-full justify-center text-neutral-600 dark:text-neutral-300"
-            >
-              Sign In
-            </Button>
+            {auth && (
+              <Link
+                href="/sign-in"
+                onClick={() => setMobileOpen(false)}
+                className={buttonVariants({ variant: "ghost", size: "sm", className: "w-full justify-center dark:text-neutral-300" })}
+              >
+                Sign In
+              </Link>
+            )}
             <Button
               size="sm"
               onClick={() => {

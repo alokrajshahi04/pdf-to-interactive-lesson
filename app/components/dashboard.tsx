@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { pdfInputError } from "@/lib/pdf-input";
 import { getApiKey } from "@/lib/api-key-storage";
 import { getOrCreateUserId } from "@/lib/utils/session";
 import { getCourseProgress } from "@/lib/course-progress";
@@ -186,39 +187,24 @@ function Dashboard() {
     e.preventDefault();
     setIsDragging(false);
     const file = e.dataTransfer.files[0];
-    if (file) {
-      if (file.type === "application/pdf") {
-        await handleFileUpload(file);
-      } else {
-        setError("Please upload a PDF file");
-      }
-    }
+    if (file && !isProcessing) await handleFileUpload(file);
   };
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (file.type === "application/pdf") {
-        await handleFileUpload(file);
-      } else {
-        setError("Please upload a PDF file");
-      }
-    }
+    e.target.value = "";
+    if (file && !isProcessing) await handleFileUpload(file);
   };
 
   const handleFileUpload = async (file: File) => {
+    const validation = pdfInputError(file);
+    if (validation) {
+      setError(validation);
+      return;
+    }
     setIsProcessing(true);
     setError(null);
     setProgress("Preparing PDF...");
-
-    const estimatedPages = Math.ceil(file.size / (100 * 1024));
-    if (estimatedPages > 100) {
-      setError(
-        `This PDF appears to be very large (~${estimatedPages} pages). We currently only support PDFs up to 100 pages. Please upload a shorter document.`
-      );
-      setIsProcessing(false);
-      return;
-    }
 
     const apiKey = getApiKey();
 
@@ -386,7 +372,7 @@ function Dashboard() {
                 </Button>
                 <p className="text-sm text-neutral-500">Or drag-and-drop here</p>
                 <p className="text-xs text-neutral-400 mt-2">
-                  PDFs up to 100 pages
+                  Up to 10.24 MB and 100 pages · Public files only
                 </p>
               </>
             )}

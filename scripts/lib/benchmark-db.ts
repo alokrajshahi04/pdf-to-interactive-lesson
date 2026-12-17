@@ -3,7 +3,7 @@
  * in eval-all.ts, and the audit scripts that backfill judge / extra dims.
  */
 import { eq, sql } from "drizzle-orm";
-import { db } from "../../lib/db";
+import { getDb } from "../../lib/db";
 import { benchmarkRuns, type NewBenchmarkRun } from "../../lib/db/schema";
 import { parseBenchmark, type BenchmarkSummary } from "./benchmark-parse";
 import { basename } from "path";
@@ -81,7 +81,7 @@ export async function upsertSummaries(summaries: BenchmarkSummary[], chunk = 50)
   const rows = summaries.map(summaryToRow);
   let written = 0;
   for (let i = 0; i < rows.length; i += chunk) {
-    await db
+    await getDb()
       .insert(benchmarkRuns)
       .values(rows.slice(i, i + chunk))
       .onConflictDoUpdate({ target: benchmarkRuns.sourceFile, set: SYNC_UPDATE_SET });
@@ -94,7 +94,7 @@ export async function upsertSummaries(summaries: BenchmarkSummary[], chunk = 50)
 export async function syncBenchmarkFile(path: string): Promise<string | null> {
   const summary = parseBenchmark(path, basename(path));
   if (!summary) return null;
-  await db
+  await getDb()
     .insert(benchmarkRuns)
     .values(summaryToRow(summary))
     .onConflictDoUpdate({ target: benchmarkRuns.sourceFile, set: SYNC_UPDATE_SET });
@@ -108,7 +108,7 @@ export async function updateRunDims(
     "judgeStatus" | "correctnessPct" | "groundedPct" | "sufficientPct" |
     "semanticDupRate" | "giveawayRate" | "recallRatio">>,
 ): Promise<number> {
-  const res = await db
+  const res = await getDb()
     .update(benchmarkRuns)
     .set({ ...patch, importedAt: new Date() })
     .where(eq(benchmarkRuns.sourceFile, sourceFile))

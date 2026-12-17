@@ -1,3 +1,5 @@
+import { uploadsConfigured } from "@/lib/site-config";
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { DashboardWrapper } from "./dashboard-wrapper";
 
@@ -15,5 +17,6 @@ export const metadata: Metadata = {
 };
 
 export default function DashboardPage() {
+  if (!uploadsConfigured) redirect("/demo");
   return <DashboardWrapper />;
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { assignChoice } from "@/lib/order-question";
 import {
   DndContext,
   DragOverlay,
@@ -276,21 +277,11 @@ export function DragDropQuestion({
   showResult,
   onAnswerChange,
 }: DragDropQuestionProps) {
-  // Initialize slots with user answer or empty (-1 means empty)
-  const initialAssignments = (() => {
-    if (userAnswer && userAnswer.length === 3) {
-      return [...userAnswer];
-    }
-    return [-1, -1, -1]; // -1 means empty slot
-  })();
-
-  const [slotAssignments, setSlotAssignments] =
-    useState<number[]>(initialAssignments);
-
-  // History for undo/redo
-  const [history, setHistory] = useState<number[][]>([initialAssignments]);
+  // Keep a single controlled answer. Echoing the answer back from the parent
+  // must not erase the history, including after the last slot is filled.
+  const slotAssignments = userAnswer?.length === 3 ? userAnswer : [-1, -1, -1];
+  const [history, setHistory] = useState<number[][]>([slotAssignments]);
   const [historyIndex, setHistoryIndex] = useState(0);
-  const historyIndexRef = useRef(0);
 
   // Track what's being dragged for DragOverlay
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -313,96 +304,26 @@ export function DragDropQuestion({
     useSensor(KeyboardSensor)
   );
 
-  // Keep ref in sync with state
-  useEffect(() => {
-    historyIndexRef.current = historyIndex;
-  }, [historyIndex]);
+  function assign(target: number, choice: number) {
+    if (showResult || slotAssignments[target] === choice) return;
+    const next = assignChoice(slotAssignments, target, choice);
+    setHistory([...history.slice(0, historyIndex + 1), next]);
+    setHistoryIndex(historyIndex + 1);
+    // Partial orders also go to the parent to disable Check immediately.
+    onAnswerChange(next);
+  }
 
-  // Sync userAnswer prop changes to state
-  useEffect(() => {
-    const newAssignments = (() => {
-      if (userAnswer && userAnswer.length === 3) {
-        return [...userAnswer];
-      }
-      return [-1, -1, -1];
-    })();
-
-    const timeoutId = setTimeout(() => {
-      setSlotAssignments(newAssignments);
-      setHistory([newAssignments]);
-      setHistoryIndex(0);
-      historyIndexRef.current = 0;
-    }, 0);
-
-    return () => clearTimeout(timeoutId);
-  }, [userAnswer]);
-
-  // Add to history when user makes a change
-  const addToHistory = useCallback((newAssignments: number[]) => {
-    const currentIndex = historyIndexRef.current;
-
-    setHistory((prevHistory) => {
-      const currentState = prevHistory[currentIndex];
-      if (
-        currentState &&
-        currentState.length === newAssignments.length &&
-        currentState.every((val, idx) => val === newAssignments[idx])
-      ) {
-        return prevHistory;
-      }
-
-      const newHistory = prevHistory.slice(0, currentIndex + 1);
-      newHistory.push([...newAssignments]);
-
-      const newIndex = newHistory.length - 1;
-      setHistoryIndex(newIndex);
-      historyIndexRef.current = newIndex;
-
-      return newHistory;
-    });
-  }, []);
-
-  // Update parent when slot assignments change
-  const handleSlotChange = useCallback(
-    (newAssignments: number[], skipHistory = false) => {
-      setSlotAssignments(newAssignments);
-
-      if (!skipHistory && !showResult) {
-        addToHistory(newAssignments);
-      }
-
-      if (newAssignments.every((val) => val !== -1)) {
-        onAnswerChange(newAssignments);
-      }
-    },
-    [showResult, onAnswerChange, addToHistory]
-  );
-
-  // Undo function
   const handleUndo = useCallback(() => {
     if (showResult || historyIndex === 0) return;
+    setHistoryIndex(historyIndex - 1);
+    onAnswerChange(history[historyIndex - 1]);
+  }, [showResult, historyIndex, history, onAnswerChange]);
 
-    const newIndex = historyIndex - 1;
-    const previousState = history[newIndex];
-
-    if (previousState) {
-      setHistoryIndex(newIndex);
-      handleSlotChange([...previousState], true);
-    }
-  }, [showResult, historyIndex, history, handleSlotChange]);
-
-  // Redo function
   const handleRedo = useCallback(() => {
     if (showResult || historyIndex >= history.length - 1) return;
-
-    const newIndex = historyIndex + 1;
-    const nextState = history[newIndex];
-
-    if (nextState) {
-      setHistoryIndex(newIndex);
-      handleSlotChange([...nextState], true);
-    }
-  }, [showResult, historyIndex, history, handleSlotChange]);
+    setHistoryIndex(historyIndex + 1);
+    onAnswerChange(history[historyIndex + 1]);
+  }, [showResult, historyIndex, history, onAnswerChange]);
 
   // Keyboard shortcuts for undo/redo
   useEffect(() => {
@@ -471,9 +392,7 @@ export function DragDropQuestion({
           activeIdStr.replace("slot-content-", ""),
           10
         );
-        const newAssignments = [...slotAssignments];
-        newAssignments[sourceSlotIndex] = -1;
-        handleSlotChange(newAssignments, false);
+        assign(sourceSlotIndex, -1);
       }
       return;
     }
@@ -482,26 +401,12 @@ export function DragDropQuestion({
     if (!overIdStr.startsWith("slot-")) return;
 
     const targetSlotIndex = parseInt(overIdStr.replace("slot-", ""), 10);
-    const newAssignments = [...slotAssignments];
-
     if (activeIdStr.startsWith("choice-")) {
-      // Dragging from available choices
-      const choiceIndex = parseInt(activeIdStr.replace("choice-", ""), 10);
-      newAssignments[targetSlotIndex] = choiceIndex;
+      assign(targetSlotIndex, parseInt(activeIdStr.replace("choice-", ""), 10));
     } else if (activeIdStr.startsWith("slot-content-")) {
-      // Dragging from one slot to another
-      const sourceSlotIndex = parseInt(
-        activeIdStr.replace("slot-content-", ""),
-        10
-      );
-      const choiceIndex = slotAssignments[sourceSlotIndex];
-      if (choiceIndex !== -1) {
-        newAssignments[sourceSlotIndex] = -1;
-        newAssignments[targetSlotIndex] = choiceIndex;
-      }
+      const source = parseInt(activeIdStr.replace("slot-content-", ""), 10);
+      if (slotAssignments[source] !== -1) assign(targetSlotIndex, slotAssignments[source]);
     }
-
-    handleSlotChange(newAssignments, false);
   };
 
   // Get available choices (not yet assigned to slots)
@@ -577,8 +482,32 @@ export function DragDropQuestion({
           }
         </div>
       </div>
+      {!showResult && (
+        <details className="border-b border-border-strong px-4 py-3">
+          <summary className="cursor-pointer text-sm font-semibold text-neutral-800">
+            Choose order without dragging
+          </summary>
+          <div className="mt-3 space-y-3">
+            {slots.map((label, position) => (
+              <label key={position} className="block text-sm text-neutral-700">
+                {position + 1}. {label}
+                <select
+                  aria-label={`Position ${position + 1}: ${label}`}
+                  className="mt-1 block w-full rounded-lg border border-border-strong bg-white p-2 text-base text-neutral-900"
+                  value={slotAssignments[position]}
+                  onChange={(event) => assign(position, Number(event.target.value))}
+                >
+                  <option value={-1}>Select a choice</option>
+                  {choices.map((choice, i) => <option key={i} value={i}>{choice}</option>)}
+                </select>
+              </label>
+            ))}
+          </div>
+        </details>
+      )}
       <div className="p-3 md:p-6 relative">
         <DndContext
+          onDragCancel={() => { setActiveId(null); setActiveWidth(null); }}
           sensors={sensors}
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}

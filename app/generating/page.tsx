@@ -1,3 +1,5 @@
+import { uploadsConfigured } from "@/lib/site-config";
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Loader } from "@/components/ai-elements/loader";
@@ -21,6 +23,7 @@ export const metadata: Metadata = {
 
 
 export default function GeneratingPage() {
+  if (!uploadsConfigured) redirect("/demo");
   return (
     <Suspense fallback={
       <div className="min-h-screen bg-white flex items-center justify-center">

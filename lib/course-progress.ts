@@ -32,7 +32,8 @@ export function getAllProgress(): Record<string, CourseProgress> {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (!stored) return {};
-    return JSON.parse(stored);
+    const parsed = JSON.parse(stored);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
   } catch (error) {
     console.error('Failed to load progress from localStorage:', error);
     return {};

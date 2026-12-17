@@ -14,9 +14,7 @@
  * its leaked count instead of starving the cap forever.
  */
 
-import { Redis } from "@upstash/redis";
-
-const redis = Redis.fromEnv();
+import { getRedis } from "./redis";
 
 const ACTIVE_KEY = "course-gen-active-count";
 const SAFETY_TTL_SECONDS = 30 * 60;
@@ -26,17 +24,17 @@ const MAX_CONCURRENT =
   Number.isFinite(parsedMax) && parsedMax > 0 ? Math.floor(parsedMax) : 2;
 
 export async function tryClaimSlot(): Promise<boolean> {
-  const count = await redis.incr(ACTIVE_KEY);
+  const count = await getRedis().incr(ACTIVE_KEY);
   // Refresh TTL so a leaked count from a crashed worker eventually decays.
-  await redis.expire(ACTIVE_KEY, SAFETY_TTL_SECONDS);
+  await getRedis().expire(ACTIVE_KEY, SAFETY_TTL_SECONDS);
 
   if (count > MAX_CONCURRENT) {
-    await redis.decr(ACTIVE_KEY);
+    await getRedis().decr(ACTIVE_KEY);
     return false;
   }
   return true;
 }
 
 export async function releaseSlot(): Promise<void> {
-  await redis.decr(ACTIVE_KEY);
+  await getRedis().decr(ACTIVE_KEY);
 }

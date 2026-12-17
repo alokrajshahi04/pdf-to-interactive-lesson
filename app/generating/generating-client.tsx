@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { upload } from "@vercel/blob/client";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { Loader } from "@/components/ai-elements/loader";
+import { pdfInputError } from "@/lib/pdf-input";
 import { getApiKey } from "@/lib/api-key-storage";
 import { getPendingFile } from "@/lib/utils/indexed-db-storage";
 import { getOrCreateUserId } from "@/lib/utils/session";
@@ -37,7 +38,7 @@ function stageIndex(progress: string, status: string, isQueued: boolean): number
 
 export function GeneratingPageContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const [reviewFile, setReviewFile] = useState<File | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState("Initializing...");
   const [error, setError] = useState<string | null>(null);
@@ -50,13 +51,15 @@ export function GeneratingPageContent() {
 
   useEffect(() => {
     if (hasStarted.current) return;
+    hasStarted.current = true;
 
     const initializeUpload = async () => {
       try {
         const file = await getPendingFile();
         if (file) {
-          hasStarted.current = true;
-          handleFileUpload(file);
+          const validation = pdfInputError(file);
+          if (validation) setError(validation);
+          else setReviewFile(file);
           return;
         }
       } catch (error) {
@@ -66,20 +69,11 @@ export function GeneratingPageContent() {
         return;
       }
 
-      const fileUrl = searchParams.get("url");
-      const fileName = searchParams.get("fileName");
-
-      if (fileUrl && fileName) {
-        hasStarted.current = true;
-        handleGenerateFromUrl(fileUrl, fileName);
-        return;
-      }
-
       router.push("/courses");
     };
 
     initializeUpload();
-  }, [searchParams, router]);
+  }, [router]);
 
   const handleFileUpload = async (file: File) => {
     setIsProcessing(true);
@@ -87,13 +81,6 @@ export function GeneratingPageContent() {
     setProgress("Uploading PDF to storage...");
 
     try {
-      const estimatedPages = Math.ceil(file.size / (100 * 1024));
-      if (estimatedPages > 100) {
-        throw new Error(
-          `This PDF appears to be very large (~${estimatedPages} pages). We currently only support PDFs up to 100 pages. Please upload a shorter document.`
-        );
-      }
-
       const blob = await upload(file.name, file, {
         access: "public",
         handleUploadUrl: "/api/upload-url",
@@ -151,7 +138,7 @@ export function GeneratingPageContent() {
       if (!enqueueResponse.ok) {
         const errorData = await enqueueResponse.json();
         if (enqueueResponse.status === 402) {
-          throw new Error(errorData.message || `Insufficient credits.`);
+          throw new Error(errorData.error || errorData.message || "Insufficient credits.");
         }
         throw new Error(errorData.error || "Failed to generate course");
       }
@@ -160,6 +147,8 @@ export function GeneratingPageContent() {
       if (!jobId) {
         throw new Error("No jobId returned from server");
       }
+      // The worker deletes the blob after processing. Do not retry a stale URL.
+      setLastUpload(null);
 
       const POLL_INTERVAL_MS = 1500;
       const MAX_POLL_MS = 20 * 60 * 1000;
@@ -276,13 +265,39 @@ export function GeneratingPageContent() {
 
       {/* Main */}
       <main className="flex-1 flex flex-col items-center justify-center px-6 py-12">
-        {error ? (
+        {reviewFile ? (
+          <div className="w-full max-w-lg space-y-5 text-neutral-900">
+            <h1 className="text-3xl font-bold">Before you upload</h1>
+            <p className="rounded-xl bg-neutral-100 p-4 font-semibold [overflow-wrap:anywhere]">
+              {reviewFile.name} · {(reviewFile.size / 1_000_000).toFixed(2)} MB
+            </p>
+            <p>
+              Anyone with the file link can read this PDF while it is on Vercel Blob.
+              The server sends extracted text to Together AI. Only continue if you have
+              permission to share the document and it contains no private information.
+            </p>
+            <p className="text-sm text-neutral-600">
+              The worker attempts to delete the PDF after processing. The generated course is stored separately.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Button onClick={() => { setReviewFile(null); void handleFileUpload(reviewFile); }}>
+                Upload and generate
+              </Button>
+              <Button variant="outline" onClick={() => { setReviewFile(null); router.replace("/"); }}>
+                Cancel
+              </Button>
+            </div>
+            <Link className="inline-block underline" href="/practice">
+              Practice from pasted text without uploading
+            </Link>
+          </div>
+        ) : error ? (
           <div className="w-full max-w-md">
             <Callout variant="incorrect" title="Failed to generate course" className="mb-6">
               <p className="text-sm leading-relaxed">{error}</p>
             </Callout>
             <div className="flex flex-wrap gap-3 justify-center">
-              {isApiKeyError ? (
+              {isApiKeyError && lastUpload ? (
                 <Button onClick={() => setIsApiKeyDialogOpen(true)}>Add API Key</Button>
               ) : (
                 <Button
@@ -295,7 +310,7 @@ export function GeneratingPageContent() {
                     }
                   }}
                 >
-                  Try again
+                  {lastUpload ? "Try again" : "Choose another PDF"}
                 </Button>
               )}
               <Button variant="secondary" onClick={() => router.push("/courses")}>

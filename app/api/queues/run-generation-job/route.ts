@@ -24,7 +24,7 @@ async function deleteUploadedPdf(url: string) {
   }
 }
 
-export const POST = handleCallback<QueueMessage>(async (message) => {
+const receiveJob = handleCallback<QueueMessage>(async (message) => {
   const { jobId } = message;
   if (!jobId) {
     console.warn("run-generation-job: missing jobId in message");
@@ -112,3 +112,9 @@ export const POST = handleCallback<QueueMessage>(async (message) => {
     await releaseSlot();
   }
 });
+
+// The queue SDK accepts a Request or an event wrapper. Next route handlers
+// must expose just the Web Request signature, even when forwarding verbatim.
+export function POST(request: Request): Promise<Response> {
+  return receiveJob(request);
+}

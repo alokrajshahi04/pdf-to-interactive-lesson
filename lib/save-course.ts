@@ -4,7 +4,7 @@
  * unique slug.
  */
 
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { courses } from "@/lib/db/schema";
 import { withCourseSharingMetadata } from "@/lib/course-visibility";
 import { generateSlug, ensureUniqueSlug } from "@/lib/utils/slug";
@@ -32,14 +32,14 @@ export async function saveCourse({
   let slug = providedSlug;
   if (!slug) {
     const baseSlug = generateSlug(course.title, Date.now().toString());
-    const existing = await db.select({ slug: courses.slug }).from(courses);
+    const existing = await getDb().select({ slug: courses.slug }).from(courses);
     slug = ensureUniqueSlug(
       baseSlug,
       existing.map((c) => c.slug)
     );
   }
 
-  const [newCourse] = await db
+  const [newCourse] = await getDb()
     .insert(courses)
     .values({
       slug,
