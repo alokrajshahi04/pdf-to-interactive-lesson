@@ -51,8 +51,8 @@ export function getCourseProgress(slug: string): CourseProgress | null {
 /**
  * Save progress for a specific course
  */
-export function saveCourseProgress(progress: CourseProgress): void {
-  if (typeof window === 'undefined') return;
+export function saveCourseProgress(progress: CourseProgress): boolean {
+  if (typeof window === 'undefined') return false;
   
   try {
     const allProgress = getAllProgress();
@@ -61,8 +61,10 @@ export function saveCourseProgress(progress: CourseProgress): void {
       lastAccessedAt: new Date().toISOString(),
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(allProgress));
+    return true;
   } catch (error) {
     console.error('Failed to save progress to localStorage:', error);
+    return false;
   }
 }
 
@@ -72,13 +74,13 @@ export function saveCourseProgress(progress: CourseProgress): void {
 export function updateCourseProgress(
   slug: string,
   completedModules: number[]
-): void {
+): boolean {
   const progress: CourseProgress = {
     slug,
     completedModules,
     lastAccessedAt: new Date().toISOString(),
   };
-  saveCourseProgress(progress);
+  return saveCourseProgress(progress);
 }
 
 /**

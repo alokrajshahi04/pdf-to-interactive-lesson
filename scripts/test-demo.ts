@@ -1,3 +1,4 @@
+import { parseLessonBookmark, bookmarkFor } from "../lib/demo/bookmark";
 import assert from "node:assert/strict";
 import sample from "../lib/demo/composer2-course.json";
 import { makeRecallCards, MAX_NOTES } from "../lib/demo/practice";
@@ -57,3 +58,13 @@ assert.equal(isPdfBlobUrl("https://example.test/report.pdf"), false);
 assert.equal(isPdfBlobUrl("no URL"), false);
 assert.equal(isPdfBlobUrl(null), false);
 console.log("Upload size, format and source checks passed.");
+
+const saved = bookmarkFor(2, 1, Date.now() - 1000);
+assert.ok(saved.elapsedMs >= 1000);
+assert.deepEqual(parseLessonBookmark(JSON.stringify({ ...saved, studentAnswer: "ignore" }), 4), saved);
+assert.equal(parseLessonBookmark(JSON.stringify(saved), 2), null);
+for (const invalid of [null, "not JSON", "[]", "null", '{"nextLesson":2,"correct":3,"elapsedMs":100}',
+  '{"nextLesson":2,"correct":0,"elapsedMs":-1}', '{"nextLesson":1.5,"correct":1,"elapsedMs":1}', '{'.repeat(161)]) {
+  assert.equal(parseLessonBookmark(invalid, 4), null);
+}
+console.log("Validated sample lesson checkpoints and score limits.");

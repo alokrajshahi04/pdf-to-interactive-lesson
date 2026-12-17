@@ -7,6 +7,7 @@ import { LessonScreen } from "@/app/components/lesson-screen";
 import { ModuleCompleteScreen } from "@/app/components/module-complete-screen";
 import { useCourseNavigation, type Course } from "@/app/hooks/use-course-navigation";
 import { getCourseProgress, updateCourseProgress } from "@/lib/course-progress";
+import { bookmarkFor, parseLessonBookmark, type LessonBookmark } from "@/lib/demo/bookmark";
 import { gradeSampleAnswer } from "@/lib/demo/grade";
 import sample from "@/lib/demo/composer2-course.json";
 
@@ -15,9 +16,43 @@ const progressId = "demo:composer2:v1";
 const lessonCounts = course.modules.map((mod) => mod.lessons.filter((l) => l.success).length);
 const totalLessons = lessonCounts.reduce((sum, count) => sum + count, 0);
 
+const progressEvent = "composer2-demo-progress";
+const bookmarkKey = (i: number) => `${progressId}:module:${i}`;
+
 function watchProgress(refresh: () => void) {
   window.addEventListener("storage", refresh);
-  return () => window.removeEventListener("storage", refresh);
+  window.addEventListener(progressEvent, refresh);
+  return () => {
+    window.removeEventListener("storage", refresh);
+    window.removeEventListener(progressEvent, refresh);
+  };
+}
+
+function readBookmark(index: number): LessonBookmark | null {
+  try {
+    return parseLessonBookmark(localStorage.getItem(bookmarkKey(index)), lessonCounts[index]);
+  } catch {
+    return null;
+  }
+}
+
+function bookmarkSnapshot(): string {
+  return JSON.stringify(course.modules.map((_, i) => readBookmark(i)));
+}
+
+function writeBookmark(index: number, mark: LessonBookmark | null): boolean {
+  try {
+    if (!mark) {
+      localStorage.removeItem(bookmarkKey(index));
+    } else if ((readBookmark(index)?.nextLesson ?? 0) <= mark.nextLesson) {
+      // A slower tab should not move a learner's checkpoint backwards.
+      localStorage.setItem(bookmarkKey(index), JSON.stringify(mark));
+    }
+    window.dispatchEvent(new Event(progressEvent));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // A primitive snapshot remains stable between reads and can be server-rendered.
@@ -27,22 +62,54 @@ function progressSnapshot() {
 }
 
 export function SampleCourse() {
-  const [moduleIndex, setModuleIndex] = useState<number | null>(null);
+  const [attempt, setAttempt] = useState<{ index: number; resume: LessonBookmark | null } | null>(null);
   const [sessionDone, setSessionDone] = useState<number[]>([]);
+  const [memory, setMemory] = useState<Record<number, LessonBookmark | null>>({});
+  const [storageUnavailable, setStorageUnavailable] = useState(false);
   const saved = useSyncExternalStore(watchProgress, progressSnapshot, () => "");
+  const snapshot = useSyncExternalStore(watchProgress, bookmarkSnapshot, () => "[]");
+  const bookmarks = JSON.parse(snapshot) as (LessonBookmark | null)[];
   const completed = course.modules.flatMap((_, i) => sessionDone.includes(i) || saved[i] === "1" ? [i] : []);
+  const moduleIndex = attempt?.index ?? null;
   const content = useRef<HTMLElement>(null);
 
-  function select(index: number | null) {
-    setModuleIndex(index);
+  function refresh() {
     content.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
 
-  function finish(done: number[]) {
+  function saveBookmark(index: number, mark: LessonBookmark | null) {
+    if (!writeBookmark(index, mark)) {
+      setStorageUnavailable(true);
+      setMemory(previous => ({ ...previous, [index]: mark }));
+    } else if (Object.hasOwn(memory, index)) {
+      setMemory(previous => {
+        const next = { ...previous };
+        delete next[index];
+        return next;
+      });
+    }
+  }
+
+  function moduleBookmark(index: number) {
+    if (completed.includes(index)) return null;
+    return Object.hasOwn(memory, index) ? memory[index] : bookmarks[index] ?? null;
+  }
+
+  function select(index: number | null, restart = false) {
+    if (index === null) setAttempt(null);
+    else {
+      if (restart) saveBookmark(index, null);
+      setAttempt({ index, resume: restart ? null : moduleBookmark(index) });
+    }
+    refresh();
+  }
+
+  function finish(index: number, done: number[]) {
     const allDone = [...new Set([...completed, ...done])];
     setSessionDone(allDone);
-    updateCourseProgress(progressId, allDone);
+    if (!updateCourseProgress(progressId, allDone)) setStorageUnavailable(true);
+    saveBookmark(index, null);
   }
 
   return (
@@ -60,7 +127,12 @@ export function SampleCourse() {
           )}
           <span className="text-neutral-500">Sample course</span>
         </nav>
-        {moduleIndex === null ? (
+        {storageUnavailable && (
+          <p className="mb-5 rounded-lg bg-warning-bg p-3 text-sm text-warning-fg" role="status">
+            Browser storage is unavailable. Progress still works for this visit, but may be lost on refresh.
+          </p>
+        )}
+        {!attempt ? (
           <>
             <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">{course.title}</h1>
             <p className="mt-4 text-lg text-neutral-700">
@@ -74,6 +146,7 @@ export function SampleCourse() {
             <ol className="space-y-3">
               {course.modules.map((mod, index) => {
                 const done = completed.includes(index);
+                const resume = moduleBookmark(index);
                 return (
                   <li key={mod.title}>
                     <button
@@ -86,40 +159,68 @@ export function SampleCourse() {
                       <span className="flex-1">
                         <span className="block text-sm text-neutral-600">
                           Module {index + 1} · {lessonCounts[index]} lessons{done && " · Completed"}
+                          {resume && ` · Resume lesson ${resume.nextLesson + 1}`}
                         </span>
                         <span className="block text-base leading-snug font-bold sm:text-lg">{mod.title}</span>
                       </span>
                       <ArrowRight aria-hidden size={18} className="shrink-0" />
                     </button>
+                    {resume && (
+                      <button
+                        className="ml-4 mt-2 mb-1 px-2 py-1 text-sm underline"
+                        onClick={() => select(index, true)}
+                        aria-label={`Start module ${index + 1} over`}
+                      >
+                        Start over
+                      </button>
+                    )}
                   </li>
                 );
               })}
             </ol>
             <p className="mt-6 text-sm text-neutral-600">
-              Answers are checked on this device. Only completed modules are saved in this browser.
+              After you continue past a checked question, this browser remembers the next lesson and score.
+              Your answers aren’t saved. Completed modules can be replayed from the beginning.
             </p>
           </>
         ) : (
-          <SampleModule key={moduleIndex} index={moduleIndex} completed={completed} finish={finish} select={select} />
+          <SampleModule
+            key={attempt.index}
+            index={attempt.index}
+            resume={attempt.resume}
+            completed={completed}
+            bookmark={saveBookmark}
+            finish={finish}
+            select={select}
+          />
         )}
       </div>
     </main>
   );
 }
 
-function SampleModule({ index, completed, finish, select }: {
+function SampleModule({ index, resume, completed, bookmark, finish, select }: {
   index: number;
+  resume: LessonBookmark | null;
   completed: number[];
-  finish: (done: number[]) => void;
+  bookmark: (index: number, mark: LessonBookmark) => void;
+  finish: (index: number, done: number[]) => void;
   select: (index: number | null) => void;
 }) {
   const section = useRef<HTMLElement>(null);
   const nav = useCourseNavigation(course, {
     initialModuleIndex: index,
     initialCompletedModules: completed,
+    initialLessonIndex: resume?.nextLesson,
+    initialStep: resume ? "content" : "module-intro",
+    initialScore: resume ? { correct: resume.correct, total: resume.nextLesson, elapsedMs: resume.elapsedMs } : undefined,
     gradeSample: gradeSampleAnswer,
-    onModuleComplete: (_, done) => finish(done),
-    onNavigate: ({ step }) => {
+    onModuleComplete: (_, done) => finish(index, done),
+    onNavigate: ({ step, lessonIndex }): void => {
+      if (step === "content" && lessonIndex > 0 &&
+          !completed.includes(index) && nav.moduleStats.total === lessonIndex) {
+        bookmark(index, bookmarkFor(lessonIndex, nav.moduleStats.correct, nav.moduleStats.startTime));
+      }
       if (step !== "answer") {
         section.current?.focus({ preventScroll: true });
         window.scrollTo(0, 0);

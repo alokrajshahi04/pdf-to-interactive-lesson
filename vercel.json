@@ -1,4 +1,9 @@
 {
+  "git": {
+    "deploymentEnabled": {
+      "revive-keyless-demo": false
+    }
+  },
   "functions": {
     "app/api/queues/run-generation-job/route.ts": {
       "maxDuration": 300,

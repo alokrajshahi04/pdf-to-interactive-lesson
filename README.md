@@ -16,9 +16,9 @@ pnpm dev
 ```
 
 - [Practice from text](http://localhost:3000/practice): Paste up to 6,000 characters or choose the example. The app hides one term in up to five original sentences, shows the source after each attempt, then lets you retry missed terms. This is an extractive exercise, **not** an AI summary. The practice component keeps text in memory, not in the database or local storage.
-- [Sample course](http://localhost:3000/demo): All ten available lessons from the bundled Composer 2 example. Short answers are exact matches ignoring case and extra spaces; a trailing percent sign is optional for the percentage question. Only completed module numbers and a timestamp persist in this browser. Use the drop-downs under **Choose order without dragging** for a keyboard or touchscreen alternative.
+- [Sample course](http://localhost:3000/demo): All ten available lessons from the bundled Composer 2 example. Short answers are exact matches ignoring case and extra spaces; a trailing percent sign is optional for the percentage question. Each time you move past a checked question, the browser saves the next lesson and a running score, never the answer text or choices. Reopen the module to resume or choose **Start over**. Completing a module clears its bookmark. Use the drop-downs under **Choose order without dragging** for a keyboard or touchscreen alternative.
 
-Run `pnpm test:demo` and `pnpm test:hint-leak` for offline checks, or `pnpm build && pnpm start` to run a production build. For this review branch, select `revive-keyless-demo` before installing if it has not been merged.
+Run `pnpm test:demo` and `pnpm test:hint-leak` for offline checks, or `pnpm build && pnpm start` to run a production build. Check out `revive-keyless-demo` to test this review branch locally. Automatic Vercel deployments are disabled for this branch only.
 
 ## Optional AI generation
 

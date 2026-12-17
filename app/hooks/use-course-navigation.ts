@@ -22,6 +22,7 @@ interface UseCourseNavigationOptions {
   initialLessonIndex?: number;
   initialStep?: Step;
   initialCompletedModules?: number[];
+  initialScore?: { correct: number; total: number; elapsedMs: number };
   onNavigate?: (params: {
     moduleIndex: number;
     lessonIndex: number;
@@ -109,11 +110,11 @@ export function useCourseNavigation(
   const [gradingError, setGradingError] = useState<string | null>(null);
   const [gradingErrorCode, setGradingErrorCode] = useState<string | null>(null);
   const [answerResult, setAnswerResult] = useState<AnswerResult | null>(null);
-  const [moduleStats, setModuleStats] = useState<ModuleStats>({
-    correct: 0,
-    total: 0,
-    startTime: Date.now(),
-  });
+  const [moduleStats, setModuleStats] = useState<ModuleStats>(() => ({
+    correct: options?.initialScore?.correct ?? 0,
+    total: options?.initialScore?.total ?? 0,
+    startTime: Date.now() - (options?.initialScore?.elapsedMs ?? 0),
+  }));
 
   // Derived state
   const currentModule = course.modules[moduleIndex];
